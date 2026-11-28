@@ -9,12 +9,18 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-// No 0/O/1/I/L so references can be read out over the phone.
-const REF_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+// No 0/O/1/I/L, so a code can be read aloud or typed from a printout.
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-/** Human-friendly booking reference, e.g. BK-7F3KQ9. */
-export function newReference(): string {
-  let out = "";
-  for (let i = 0; i < 6; i++) out += REF_ALPHABET[randomInt(REF_ALPHABET.length)];
-  return `BK-${out}`;
+/** Certificate verification code, e.g. SKH-7F3K-Q9MD-2XRA (about 59 bits of randomness). */
+export function newCertificateCode(): string {
+  const group = () => Array.from({ length: 4 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+  return `SKH-${group()}-${group()}-${group()}`;
+}
+
+export const CERTIFICATE_CODE_PATTERN = /^SKH-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
+
+/** A random, unguessable object-key segment. */
+export function newKeyId(): string {
+  return randomBytes(12).toString("base64url");
 }

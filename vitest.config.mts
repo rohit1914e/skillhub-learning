@@ -18,6 +18,8 @@ export default defineConfig({
     // Integration tests share one database, so files run one at a time.
     fileParallelism: false,
     testTimeout: 30_000,
+    hookTimeout: 30_000,
+    globalSetup: ["tests/global-setup.ts"],
     setupFiles: ["tests/setup-env.ts"],
   },
 });
