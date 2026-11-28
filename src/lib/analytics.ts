@@ -84,6 +84,7 @@ export async function instructorAnalytics(instructorId: string, courseId?: strin
       courseId: true,
       enrolledAt: true,
       completedAt: true,
+      lastActiveAt: true,
       progress: { select: { lessonId: true, completedAt: true, timeSpentSeconds: true } },
     },
   });
@@ -95,7 +96,8 @@ export async function instructorAnalytics(instructorId: string, courseId?: strin
   for (const e of enrollments) {
     const required = requiredByCourse.get(e.courseId)!;
     const done = e.progress.filter((p) => p.completedAt && required.has(p.lessonId)).length;
-    if (e.progress.length > 0) funnel.started++;
+    // Started: did anything at all (opened a lesson, attempted a quiz).
+    if (e.lastActiveAt || e.progress.length > 0) funnel.started++;
     if (e.completedAt || (required.size > 0 && done / required.size >= 0.5)) funnel.halfway++;
     if (e.completedAt) funnel.completed++;
     for (const p of e.progress) {
