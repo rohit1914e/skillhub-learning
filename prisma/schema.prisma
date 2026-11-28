@@ -1,0 +1,311 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Accounts ----------
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  passwordHash    String
+  /// Set when the user opens their instructor profile. Every user can learn; only instructors can build courses.
+  instructorSince DateTime?
+  headline        String?
+  bio             String?
+  createdAt       DateTime  @default(now())
+
+  sessions     Session[]
+  courses      Course[]       @relation("CourseInstructor")
+  enrollments  Enrollment[]
+  reviews      Review[]
+  attempts     QuizAttempt[]
+  notes        Note[]
+  activity     LearningActivity[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+}
+
+// ---------- Courses ----------
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+model Course {
+  id           String       @id @default(cuid())
+  instructorId String
+  instructor   User         @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Cascade)
+  slug         String       @unique
+  title        String
+  subtitle     String
+  description  String
+  category     String
+  level        CourseLevel  @default(BEGINNER)
+  /// One of a fixed set of cover hues, so every course card has a recognisable colour without image uploads.
+  coverHue     Int          @default(0)
+  status       CourseStatus @default(DRAFT)
+  publishedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  sections    Section[]
+  lessons     Lesson[]
+  enrollments Enrollment[]
+  reviews     Review[]
+  activity    LearningActivity[]
+
+  @@index([instructorId])
+  @@index([status, publishedAt])
+}
+
+model Section {
+  id       String   @id @default(cuid())
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title    String
+  position Int
+  lessons  Lesson[]
+
+  @@index([courseId, position])
+}
+
+enum LessonType {
+  VIDEO
+  TEXT
+  QUIZ
+}
+
+model Lesson {
+  id          String     @id @default(cuid())
+  courseId    String
+  course      Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sectionId   String
+  section     Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title       String
+  type        LessonType
+  position    Int
+  /// Text lessons: the reading. Video lessons: notes shown under the player. Quizzes: instructions.
+  body        String     @default("")
+  /// Required lessons count towards completion and the certificate. Quizzes are always required.
+  isRequired  Boolean    @default(true)
+  /// Quizzes only: percentage needed to pass, and how many attempts a student gets (null means unlimited).
+  passPercent Int?
+  maxAttempts Int?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  video     VideoAsset?
+  questions Question[]
+  progress  LessonProgress[]
+  attempts  QuizAttempt[]
+  notes     Note[]
+
+  @@index([courseId])
+  @@index([sectionId, position])
+}
+
+enum VideoStatus {
+  PENDING
+  READY
+}
+
+/// Bytes live in S3-compatible object storage; this row only records where.
+model VideoAsset {
+  id              String      @id @default(cuid())
+  lessonId        String      @unique
+  lesson          Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  objectKey       String      @unique
+  contentType     String
+  sizeBytes       Int
+  durationSeconds Int
+  status          VideoStatus @default(PENDING)
+  /// The key being uploaded to replace objectKey. Promoted once the upload is verified.
+  pendingKey      String?     @unique
+  pendingType     String?
+  pendingSize     Int?
+  pendingDuration Int?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+enum QuestionKind {
+  SINGLE
+  MULTIPLE
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  lessonId    String
+  lesson      Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  prompt      String
+  kind        QuestionKind @default(SINGLE)
+  explanation String       @default("")
+  position    Int
+  options     Option[]
+
+  @@index([lessonId, position])
+}
+
+model Option {
+  id         String   @id @default(cuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String
+  isCorrect  Boolean  @default(false)
+  position   Int
+
+  @@index([questionId, position])
+}
+
+// ---------- Learning ----------
+
+model Enrollment {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrolledAt   DateTime  @default(now())
+  /// Set when every required lesson is complete; the certificate is issued in the same transaction.
+  completedAt  DateTime?
+  lastLessonId String?
+  lastActiveAt DateTime?
+
+  progress    LessonProgress[]
+  attempts    QuizAttempt[]
+  certificate Certificate?
+  review      Review?
+  notes       Note[]
+
+  @@unique([userId, courseId])
+  @@index([courseId, enrolledAt])
+}
+
+model LessonProgress {
+  id              String    @id @default(cuid())
+  enrollmentId    String
+  enrollment      Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId        String
+  lesson          Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  /// Video: where to resume, in seconds.
+  positionSeconds Int       @default(0)
+  /// Video: indexes of the 5-second segments the student has actually played.
+  watchedSegments Int[]     @default([])
+  timeSpentSeconds Int      @default(0)
+  lastHeartbeatAt DateTime?
+  completedAt     DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([enrollmentId, lessonId])
+  @@index([lessonId])
+}
+
+model QuizAttempt {
+  id           String     @id @default(cuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptNo    Int
+  correct      Int
+  total        Int
+  percent      Int
+  passed       Boolean
+  /// questionId -> selected option ids, exactly as submitted.
+  answers      Json
+  submittedAt  DateTime   @default(now())
+
+  /// Two simultaneous submissions can't both become attempt N.
+  @@unique([enrollmentId, lessonId, attemptNo])
+  @@index([lessonId])
+}
+
+model Certificate {
+  id             String     @id @default(cuid())
+  /// Public verification code printed on the certificate, e.g. SKH-7F3K-Q9MD-2XRA.
+  code           String     @unique
+  enrollmentId   String     @unique
+  enrollment     Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  // A snapshot, so the certificate still says what was earned if the course is renamed later.
+  studentName    String
+  courseTitle    String
+  instructorName String
+  lessonCount    Int
+  issuedAt       DateTime   @default(now())
+}
+
+model Review {
+  id           String     @id @default(cuid())
+  courseId     String
+  course       Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId String     @unique
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  rating       Int
+  body         String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([courseId, userId])
+  @@index([courseId, createdAt])
+}
+
+model Note {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId    String
+  enrollment      Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId        String
+  lesson          Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  body            String
+  /// Video lessons: the moment the note refers to.
+  positionSeconds Int?
+  createdAt       DateTime   @default(now())
+
+  @@index([enrollmentId, lessonId])
+}
+
+/// Seconds of learning per student, course and UTC day, credited from server-timed heartbeats.
+model LearningActivity {
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  day      DateTime @db.Date
+  seconds  Int      @default(0)
+
+  @@id([userId, courseId, day])
+  @@index([courseId, day])
+}
