@@ -102,7 +102,7 @@ test("a student enrols, learns, fails then passes a quiz, and earns a verifiable
     v.playbackRate = 1;
     await v.play();
   });
-  await expect(page.getByText("Completed").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Watched", { exact: true })).toBeVisible({ timeout: 60_000 });
 
   // All required lessons are done, so the certificate exists, and anyone can verify it.
   await page.goto(`/courses/${slug}`);
@@ -110,12 +110,12 @@ test("a student enrols, learns, fails then passes a quiz, and earns a verifiable
   await expect(cert).toBeVisible();
   certificatePath = (await cert.getAttribute("href"))!;
   await page.goto(certificatePath);
-  await expect(page.getByText("Sana Student")).toBeVisible();
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByText("Sana Student").first()).toBeVisible();
+  await expect(page.getByText(title).first()).toBeVisible();
   const anon = await browser.newContext();
   const ap = await anon.newPage();
   await ap.goto(certificatePath);
-  await expect(ap.getByText("Sana Student")).toBeVisible();
+  await expect(ap.getByText("Sana Student").first()).toBeVisible();
   const pdf = await anon.request.get(`${certificatePath}/pdf`);
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
@@ -123,7 +123,7 @@ test("a student enrols, learns, fails then passes a quiz, and earns a verifiable
 
   // A review is allowed now, once per student.
   await page.goto(`/courses/${slug}`);
-  await page.getByLabel("5 stars").check();
+  await page.locator(`label:has(input[name="rating"][value="5"])`).click();
   await page.getByLabel("What did you think?").fill("Short and clear. I finished it in one sitting.");
   await page.getByRole("button", { name: "Post review" }).click();
   await expect(page.getByText("Short and clear. I finished it in one sitting.").first()).toBeVisible();
