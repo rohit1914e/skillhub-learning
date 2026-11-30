@@ -3,7 +3,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { studentAnalytics } from "@/lib/analytics";
 import { CourseCover } from "@/components/path-rail";
-import { TimeBars, SERIES_COLORS } from "@/components/charts/bar-chart";
+import { TimeBars } from "@/components/charts/bar-chart";
+import { SERIES_COLORS } from "@/components/charts/colors";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDuration, plural } from "@/lib/format";
 
@@ -54,7 +55,7 @@ export default async function LearningPage() {
                 series={[{ key: "minutes", label: "Minutes", color: SERIES_COLORS.blue }]}
                 caption="Minutes of study per day for the last 14 days"
                 emptyText="No study time in the last two weeks. Open a lesson to start the clock."
-                format={(v) => `${v} min`}
+                unit=" min"
                 height={180}
               />
             </div>

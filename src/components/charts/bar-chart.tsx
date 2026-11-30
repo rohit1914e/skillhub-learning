@@ -8,7 +8,6 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
  * palette validator against the card surface (#191e3d, dark): lightness band,
  * chroma, CVD separation, normal-vision floor and contrast all pass.
  */
-export const SERIES_COLORS = { blue: "#5b9bf5", green: "#3fa874" } as const;
 
 type Series = { key: string; label: string; color: string };
 
@@ -17,14 +16,15 @@ export function TimeBars<T extends { label: string }>({
   series,
   caption,
   emptyText,
-  format = (v: number) => String(v),
+  unit = "",
   height = 224,
 }: {
   data: T[];
   series: Series[];
   caption: string;
   emptyText: string;
-  format?: (v: number) => string;
+  /** Text after each value, e.g. " min". A string, not a function, so server components can pass it. */
+  unit?: string;
   height?: number;
 }) {
   const [table, setTable] = useState(false);
@@ -64,7 +64,7 @@ export function TimeBars<T extends { label: string }>({
                   <td className="px-3 py-1.5">{d.label}</td>
                   {series.map((s) => (
                     <td key={s.key} className="px-3 py-1.5 text-right">
-                      {format(value(d, s.key))}
+                      {`${value(d, s.key)}${unit}`}
                     </td>
                   ))}
                 </tr>
@@ -93,7 +93,7 @@ export function TimeBars<T extends { label: string }>({
                         <p key={s.key} className="flex items-center gap-2 text-muted-foreground">
                           <span className="size-2 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
                           <span className="flex-1">{s.label}</span>
-                          <span className="tabular text-foreground">{format(Number(payload.find((p) => p.dataKey === s.key)?.value ?? 0))}</span>
+                          <span className="tabular text-foreground">{`${Number(payload.find((p) => p.dataKey === s.key)?.value ?? 0)}${unit}`}</span>
                         </p>
                       ))}
                     </div>

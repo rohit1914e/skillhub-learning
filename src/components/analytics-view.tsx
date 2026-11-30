@@ -1,4 +1,5 @@
-import { TimeBars, SERIES_COLORS } from "@/components/charts/bar-chart";
+import { TimeBars } from "@/components/charts/bar-chart";
+import { SERIES_COLORS } from "@/components/charts/colors";
 import { MeterList } from "@/components/charts/meter-list";
 import { Stars } from "@/components/stars";
 import { LessonGlyph } from "@/components/path-rail";
@@ -69,10 +70,10 @@ export function AnalyticsView({ data, single }: { data: Data; single: boolean })
               <thead className="text-left text-muted-foreground">
                 <tr>
                   <th className="py-1.5 font-medium">Quiz</th>
-                  <th className="py-1.5 text-right font-medium">Tried</th>
-                  <th className="py-1.5 text-right font-medium">Passed</th>
-                  <th className="py-1.5 text-right font-medium">First try</th>
-                  <th className="py-1.5 text-right font-medium">Attempts</th>
+                  <th className="py-1.5 pl-4 text-right font-medium">Tried</th>
+                  <th className="py-1.5 pl-4 text-right font-medium">Passed</th>
+                  <th className="py-1.5 pl-4 text-right font-medium">First try</th>
+                  <th className="py-1.5 pl-4 text-right font-medium">Attempts</th>
                 </tr>
               </thead>
               <tbody className="tabular">
@@ -84,10 +85,10 @@ export function AnalyticsView({ data, single }: { data: Data; single: boolean })
                       </span>
                       <span className="text-xs text-muted-foreground">Pass mark {q.passPercent}%</span>
                     </td>
-                    <td className="py-2 text-right">{q.students}</td>
-                    <td className="py-2 text-right">{q.passRate === null ? "None yet" : `${q.passed} (${q.passRate}%)`}</td>
-                    <td className="py-2 text-right">{q.avgFirstScore === null ? "None yet" : `${q.avgFirstScore}% avg`}</td>
-                    <td className="py-2 text-right">{q.attempts}</td>
+                    <td className="py-2 pl-4 text-right whitespace-nowrap">{q.students}</td>
+                    <td className="py-2 pl-4 text-right whitespace-nowrap">{q.passRate === null ? "None yet" : `${q.passed} (${q.passRate}%)`}</td>
+                    <td className="py-2 pl-4 text-right whitespace-nowrap">{q.avgFirstScore === null ? "None yet" : `${q.avgFirstScore}% avg`}</td>
+                    <td className="py-2 pl-4 text-right whitespace-nowrap">{q.attempts}</td>
                   </tr>
                 ))}
               </tbody>
